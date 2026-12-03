@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: pulse-chat
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATA_DIR
+        value: /tmp/pulse-data

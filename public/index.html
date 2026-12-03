@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulse | Real-time chat</title>
+<meta name="description" content="Real-time chat with rooms, presence and typing indicators.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%237c3aed'/%3E%3Cpath d='M5 17h5l3-8 5 15 3-7h6' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="auth" class="auth hidden">
+  <form id="auth-form" class="card" autocomplete="on">
+    <div class="logo"><svg viewBox="0 0 32 32" width="40" height="40"><rect width="32" height="32" rx="9" fill="#7c3aed"/><path d="M5 17h5l3-8 5 15 3-7h6" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Pulse</span></div>
+    <p class="sub" id="auth-sub">Real-time chat. Pick a username to jump in.</p>
+    <label>Username<input id="username" name="username" autocomplete="username" maxlength="20" required></label>
+    <label>Password<input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required></label>
+    <p id="auth-error" class="error" role="alert"></p>
+    <button class="primary" id="auth-submit" type="submit">Log in</button>
+    <button class="link" id="auth-toggle" type="button">New here? Create an account</button>
+  </form>
+</section>
+
+<div id="app" class="app hidden">
+  <aside id="sidebar" class="sidebar">
+    <div class="brand"><svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="9" fill="#7c3aed"/><path d="M5 17h5l3-8 5 15 3-7h6" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Pulse</span></div>
+    <div class="section-title">Rooms <button id="new-room" class="icon" title="Create a room" aria-label="Create a room">+</button></div>
+    <nav id="rooms" class="rooms"></nav>
+    <div class="section-title">Online <span id="online-count" class="count"></span></div>
+    <ul id="online" class="online"></ul>
+    <div class="me">
+      <span id="me-avatar" class="avatar"></span>
+      <span id="me-name"></span>
+      <button id="logout" class="icon" title="Log out" aria-label="Log out">&#x23FB;</button>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <button id="menu" class="icon only-mobile" aria-label="Rooms">&#9776;</button>
+      <div><h1 id="room-title"># general</h1><p id="room-topic" class="topic"></p></div>
+      <span id="conn" class="conn" title="Connection status"><i></i><span>Connecting</span></span>
+    </header>
+    <div id="messages" class="messages" aria-live="polite"></div>
+    <div id="typing" class="typing"></div>
+    <form id="composer" class="composer">
+      <input id="text" maxlength="1000" placeholder="Write a message" autocomplete="off" aria-label="Message">
+      <button class="primary" type="submit">Send</button>
+    </form>
+  </main>
+</div>
+
+<dialog id="room-dialog">
+  <form method="dialog" id="room-form" class="card">
+    <h2>Create a room</h2>
+    <label>Name<input id="room-name" maxlength="24" placeholder="movies" required></label>
+    <label>Topic (optional)<input id="room-topic-input" maxlength="80"></label>
+    <p id="room-error" class="error"></p>
+    <div class="row"><button type="button" class="ghost" id="room-cancel">Cancel</button><button class="primary" type="submit">Create</button></div>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

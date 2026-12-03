@@ -1,0 +1,18 @@
+{
+  "name": "pulse-chat",
+  "version": "1.0.0",
+  "description": "Real-time chat with rooms, presence and typing indicators. Node.js, WebSockets, SQLite.",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^12.0.0",
+    "express": "^5.0.0",
+    "ws": "^8.18.0"
+  }
+}
