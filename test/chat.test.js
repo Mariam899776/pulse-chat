@@ -124,3 +124,31 @@ test('history pagination returns older messages', async () => {
   const older = (await api(`/api/rooms/${general.id}/messages?before=${all[2].id}`, null, token)).body.messages;
   assert.ok(older.every((m) => m.id < all[2].id));
 });
+
+test('admin: first-run password, login, moderation', async () => {
+  assert.equal((await api('/api/admin/overview')).status, 401);
+  assert.equal((await api('/api/admin/status')).body.configured, false);
+  assert.equal((await api('/api/admin/login', { password: 'short' })).status, 400);
+  const first = await api('/api/admin/login', { password: 'first-run-password' });
+  assert.equal(first.status, 201);
+  assert.equal((await api('/api/admin/status')).body.configured, true);
+  assert.equal((await api('/api/admin/login', { password: 'wrong-password-1' })).status, 401);
+  const t = (await api('/api/admin/login', { password: 'first-run-password' })).body.token;
+
+  const ov = (await api('/api/admin/overview', null, t)).body;
+  assert.ok(ov.stats.users >= 2 && ov.stats.messages > 0);
+  // a normal user token must not open admin routes
+  const user = (await api('/api/login', { username: 'alice', password: 'longenough' })).body;
+  assert.equal((await api('/api/admin/overview', null, user.token)).status, 401);
+
+  const general = ov.rooms.find((r) => r.name === 'general');
+  assert.equal((await api(`/api/admin/rooms/${general.id}`, null, t, 'DELETE')).status, 400);
+  const msg = ov.messages[0];
+  assert.equal((await api(`/api/admin/messages/${msg.id}`, null, t, 'DELETE')).status, 200);
+  assert.equal((await api(`/api/admin/messages/${msg.id}`, null, t, 'DELETE')).status, 404);
+  const music = ov.rooms.find((r) => r.name === 'music');
+  assert.equal((await api(`/api/admin/rooms/${music.id}`, null, t, 'DELETE')).status, 200);
+  const bob = ov.users.find((u) => u.username === 'bob_1');
+  assert.equal((await api(`/api/admin/users/${bob.id}`, null, t, 'DELETE')).status, 200);
+  assert.equal((await api('/api/me', null, (await api('/api/login', { username: 'alice', password: 'longenough' })).body.token)).status, 200);
+});

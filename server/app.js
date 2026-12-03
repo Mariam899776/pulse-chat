@@ -3,7 +3,8 @@ const path = require('path');
 const express = require('express');
 const { WebSocketServer } = require('ws');
 const { openDb } = require('./db');
-const { createAuth } = require('./auth');
+const crypto = require('crypto');
+const { createAuth, hashPassword, verifyPassword } = require('./auth');
 const { createLimiter } = require('./ratelimit');
 
 const MAX_TEXT = 1000;
@@ -84,6 +85,79 @@ function createApp({ dbFile = ':memory:' } = {}) {
     const limit = Math.min(Number(req.query.limit) || 50, 100);
     const rows = q.history.all(roomId, before, before, limit).reverse();
     res.json({ messages: rows });
+  });
+
+  // ---------- admin ----------
+  // First-run password: whoever sets it first owns the admin page, so the owner does it right after deploying.
+  const adminLimit = createLimiter(10, 5 * 60 * 1000);
+  const adminTokens = new Map(); // token -> expiry (in memory: admin logs in again after a restart)
+  const getHash = db.prepare("SELECT value FROM settings WHERE key = 'admin_hash'");
+  const setHash = db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('admin_hash', ?)");
+  const adminLimited = (req, res, next) =>
+    adminLimit(req.ip) ? next() : res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
+  const issueAdmin = () => {
+    const t = crypto.randomBytes(32).toString('hex');
+    adminTokens.set(t, Date.now() + 8 * 3600 * 1000);
+    return t;
+  };
+  const requireAdmin = (req, res, next) => {
+    const exp = adminTokens.get(bearer(req));
+    if (!exp || exp < Date.now()) return res.status(401).json({ error: 'Admin login required.' });
+    next();
+  };
+  app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'admin.html')));
+  app.get('/api/admin/status', (req, res) => res.json({ configured: !!getHash.get() }));
+  app.post('/api/admin/login', adminLimited, (req, res) => {
+    const pw = String(req.body?.password ?? '');
+    const row = getHash.get();
+    if (!row) {
+      if (pw.length < 10) return res.status(400).json({ error: 'Choose an admin password of at least 10 characters.' });
+      setHash.run(hashPassword(pw));
+      return res.status(201).json({ token: issueAdmin(), firstRun: true });
+    }
+    if (!verifyPassword(pw, row.value)) return res.status(401).json({ error: 'Wrong admin password.' });
+    res.json({ token: issueAdmin() });
+  });
+  app.get('/api/admin/overview', requireAdmin, (req, res) => {
+    const one = (sql) => db.prepare(sql).get();
+    const day = Date.now() - 24 * 3600 * 1000;
+    res.json({
+      stats: {
+        users: one('SELECT COUNT(*) c FROM users').c,
+        rooms: one('SELECT COUNT(*) c FROM rooms').c,
+        messages: one('SELECT COUNT(*) c FROM messages').c,
+        messages24h: db.prepare('SELECT COUNT(*) c FROM messages WHERE created_at > ?').get(day).c,
+        online: onlineCount(),
+      },
+      users: db.prepare(`SELECT u.id, u.username, u.created_at AS createdAt,
+        (SELECT COUNT(*) FROM messages m WHERE m.user_id = u.id) AS messages FROM users u ORDER BY u.id DESC LIMIT 200`).all(),
+      rooms: db.prepare(`SELECT r.id, r.name, r.topic,
+        (SELECT COUNT(*) FROM messages m WHERE m.room_id = r.id) AS messages FROM rooms r ORDER BY r.name`).all(),
+      messages: db.prepare(`SELECT m.id, r.name AS room, u.username, m.text, m.created_at AS at
+        FROM messages m JOIN users u ON u.id = m.user_id JOIN rooms r ON r.id = m.room_id ORDER BY m.id DESC LIMIT 100`).all(),
+    });
+  });
+  app.delete('/api/admin/messages/:id', requireAdmin, (req, res) => {
+    const m = db.prepare('SELECT id, room_id FROM messages WHERE id = ?').get(Number(req.params.id));
+    if (!m) return res.status(404).json({ error: 'No such message.' });
+    db.prepare('DELETE FROM messages WHERE id = ?').run(m.id);
+    broadcast({ type: 'message_deleted', id: m.id, roomId: m.room_id });
+    res.json({ ok: true });
+  });
+  app.delete('/api/admin/rooms/:id', requireAdmin, (req, res) => {
+    const r = q.roomById.get(Number(req.params.id));
+    if (!r) return res.status(404).json({ error: 'No such room.' });
+    if (r.name === 'general') return res.status(400).json({ error: 'The general room cannot be deleted.' });
+    db.prepare('DELETE FROM rooms WHERE id = ?').run(r.id);
+    broadcast({ type: 'room_deleted', id: r.id });
+    res.json({ ok: true });
+  });
+  app.delete('/api/admin/users/:id', requireAdmin, (req, res) => {
+    const u = db.prepare('SELECT id, username FROM users WHERE id = ?').get(Number(req.params.id));
+    if (!u) return res.status(404).json({ error: 'No such user.' });
+    db.prepare('DELETE FROM users WHERE id = ?').run(u.id); // cascades to sessions and messages
+    for (const [ws, c] of clients) if (c.user && c.user.id === u.id) ws.close(4003, 'removed');
+    res.json({ ok: true });
   });
 
   app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));

@@ -31,6 +31,7 @@ function openDb(file = ':memory:') {
       text TEXT NOT NULL,
       created_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, id DESC);
   `);
   const hasRooms = db.prepare('SELECT COUNT(*) c FROM rooms').get().c;

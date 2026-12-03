@@ -19,6 +19,13 @@ A real-time chat app. Create an account, join rooms, and talk with other people 
 - Persistent history with pagination (`?before=<id>`)
 - Automatic reconnect with exponential backoff and jitter, and a catch-up fetch after reconnecting
 - Responsive layout (phone drawer for rooms)
+- Admin page at `/admin`: first-run password, stats, delete messages, rooms and users (changes show up live in open chats)
+
+## Admin page
+
+Open `/admin`. The first time, whatever password you type (10+ characters) becomes the admin password, so set it right after deploying. It is stored hashed with scrypt, admin sessions last 8 hours and login attempts are rate limited. The page shows users, rooms, messages and 24-hour activity, and lets you delete a message, a room or a user. Deleted messages and rooms disappear from open chats immediately.
+
+![Admin page](docs/admin.png)
 
 ## Architecture
 
@@ -51,7 +58,7 @@ flowchart LR
 ```bash
 npm install
 npm start          # http://localhost:3000
-npm test           # 6 integration tests, real HTTP and WebSocket clients
+npm test           # 7 integration tests, real HTTP and WebSocket clients
 ```
 
 Environment: `PORT` (default 3000), `DATA_DIR` (where `chat.db` lives, default `./data`).

@@ -262,6 +262,13 @@
         state.unread[msg.roomId] = (state.unread[msg.roomId] || 0) + 1;
         renderRooms();
       }
+    } else if (m.type === 'message_deleted') {
+      const list = state.msgs.get(m.roomId);
+      if (list) { state.msgs.set(m.roomId, list.filter((x) => x.id !== m.id)); if (m.roomId === state.current) renderMessages(); }
+    } else if (m.type === 'room_deleted') {
+      state.rooms = state.rooms.filter((r) => r.id !== m.id);
+      if (state.current === m.id) { renderRooms(); openRoom((state.rooms.find((r) => r.name === 'general') || state.rooms[0]).id); }
+      else renderRooms();
     } else if (m.type === 'typing') {
       if (m.roomId !== state.current) return;
       clearTimeout(state.typing.get(m.username));
